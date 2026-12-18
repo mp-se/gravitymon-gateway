@@ -22,14 +22,30 @@ Releases
   device status and written to the SD card log. Tilt sends these in separate
   packets, the last known values are kept and added to each reading.
 * Added support for the Waveshare ESP32-S3-LCD-1.54 (240 × 240, three
-  buttons).
+  buttons). The BOOT (+) button shows the next device and the (-) button the
+  previous one. The display uses a dashboard layout with a large gravity value.
+* Added button navigation for boards without touch.
+* The web interface now uses the shared translation framework from GravityMon.
+  Only English is included in the firmware. The shared views (wifi, firmware,
+  serial and push settings) were synchronized with GravityMon and temperature
+  push formats are hidden for now.
 * Added a gauge display layout (an arc showing the gravity within the
   configured range) for all display sizes.
 * Gravity is now shown with three decimals on the display (1.050 SG).
 * Fixed the device index on the display, it always showed 1/1.
+* Fixed the access point (wifi direct) disappearing when the wifi connection was
+  lost. The reconnect switched the device to station mode, which turned off the
+  access point until the device was restarted.
+* Fixed push readings from GravityMon devices being marked as sent when the push
+  was skipped. They are now retried on the next cycle.
 * Fixed Tilt signal strength (RSSI), it was always reported as 0.
 * Fixed Tilt firmware version packets being handled as a measurement.
 * Improved Tilt parsing so it no longer depends on the signedness of ``char``.
+* Improved the log when a push is skipped. It now shows if the reason is wifi
+  not connected or low free heap, together with the free heap.
+* Updated the GravityMon library to v2.6.0-beta2 and the ESP Framework to
+  1.2.26. The latter fixes a crash at startup when the bootloader reports a
+  version (OTA guard logging).
 
 0.9.3
 -----
