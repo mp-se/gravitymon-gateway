@@ -322,7 +322,11 @@ void loop() {
     case RunMode::measurementMode:
       if (!myWifi.isConnected()) {
         Log.warning(F("Loop: Wifi was disconnected, trying to reconnect." CR));
-        myWifi.connect();
+        // Use the same mode as at startup. Plain connect() switches to
+        // WIFI_STA which tears down the access point until the next reboot.
+        myWifi.connect(false, strlen(myConfig.getWifiDirectSSID())
+                                  ? WIFI_AP_STA
+                                  : WIFI_STA);
       }
       controller();
       break;
@@ -720,13 +724,17 @@ void controller() {
                              myConfig.isHttpGetGravityEnable(),
                              myConfig.isInfluxdb2GravityEnable(),
                              myConfig.isMqttGravityEnable());
+                entry->setPushed();
               } else {
-                Log.warning(F("PUSH: Skipped due to WiFi not connected or low "
-                              "heap (%d)" CR),
+                // Not marked as pushed, so it is retried on the next cycle
+                Log.warning(F("PUSH: Skipped %s, wifi %s, free heap %d (min "
+                              "50000)" CR),
+                            gd->getId(),
+                            WiFi.status() == WL_CONNECTED ? "connected"
+                                                          : "disconnected",
                             ESP.getFreeHeap());
               }
 
-              entry->setPushed();
               yield();
             }
           } break;
@@ -853,7 +861,7 @@ void controller() {
         }
       }
     } else {
-      Log.warning(F("Loop: Push skipped due WiFi %s not, heap %d" CR),
+      Log.warning(F("Loop: Push skipped, wifi %s, free heap %d (min 50000)" CR),
                   WiFi.status() == WL_CONNECTED ? "connected" : "disconnected",
                   ESP.getFreeHeap());
     }
