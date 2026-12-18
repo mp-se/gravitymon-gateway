@@ -37,7 +37,9 @@ export const useGlobalStore = defineStore('global', {
         enableScanForStrongestAp: false,
         enableGravity: true,
         enablePressure: true,
-        enableHttpPostTcpMode: false
+        enableTemperature: false, // Temperature formats are hidden for now
+        enableHttpPostTcpMode: false,
+        enableFirmwareDetails: true
       },
 
       feature: {

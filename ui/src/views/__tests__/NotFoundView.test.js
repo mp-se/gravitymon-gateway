@@ -3,14 +3,9 @@ import NotFoundView from '../NotFoundView.vue'
 import { createTestingPinia } from '../../tests/testUtils'
 
 describe('NotFoundView (smoke)', () => {
-  it('mounts without error', async () => {
-    const { createRouter, createMemoryHistory } = await import('vue-router')
+  it('mounts without error', () => {
     const pinia = createTestingPinia()
-    const router = createRouter({
-      history: createMemoryHistory(),
-      routes: [{ path: '/:pathMatch(.*)*', component: NotFoundView }]
-    })
-    const wrapper = mount(NotFoundView, { global: { plugins: [pinia, router] } })
+    const wrapper = mount(NotFoundView, { global: { plugins: [pinia] } })
     expect(wrapper.exists()).toBe(true)
   })
 
