@@ -44,8 +44,7 @@ Releases
 * Improved the log when a push is skipped. It now shows if the reason is wifi
   not connected or low free heap, together with the free heap.
 * Updated the GravityMon library to v2.6.0-beta2 and the ESP Framework to
-  1.2.26. The latter fixes a crash at startup when the bootloader reports a
-  version (OTA guard logging).
+  1.2.26.
 
 0.9.3
 -----
