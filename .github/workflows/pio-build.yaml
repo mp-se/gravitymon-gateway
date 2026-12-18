@@ -68,6 +68,9 @@ jobs:
       - name: Build gateway32s3wave-tft43-sd
         run: pio run -e gateway32s3wave-tft43-sd -j 1
 
+      - name: Build gateway32s3wave-lcd154
+        run: pio run -e gateway32s3wave-lcd154 -j 1
+
       # Pull requests only verify that the build works, nothing is committed
       - uses: EndBug/add-and-commit@v11
         if: github.event_name != 'pull_request'
