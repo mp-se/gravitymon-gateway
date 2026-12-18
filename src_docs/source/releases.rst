@@ -21,6 +21,12 @@ Releases
 * Added Tilt weeks on battery and firmware version. They are shown in the
   device status and written to the SD card log. Tilt sends these in separate
   packets, the last known values are kept and added to each reading.
+* Added support for the Waveshare ESP32-S3-LCD-1.54 (240 × 240, three
+  buttons).
+* Added a gauge display layout (an arc showing the gravity within the
+  configured range) for all display sizes.
+* Gravity is now shown with three decimals on the display (1.050 SG).
+* Fixed the device index on the display, it always showed 1/1.
 * Fixed Tilt signal strength (RSSI), it was always reported as 0.
 * Fixed Tilt firmware version packets being handled as a measurement.
 * Improved Tilt parsing so it no longer depends on the signedness of ``char``.

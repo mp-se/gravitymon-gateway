@@ -25,6 +25,7 @@ image matching the hardware:
 * ``firmware32s3pro-tft-sd.bin`` — Lolin ESP32-S3 Pro with 2.4-inch TFT and SD.
 * ``firmware32s3wave-tft28-sd.bin`` — Waveshare ESP32-S3 with 2.8-inch TFT.
 * ``firmware32s3wave-tft43-sd.bin`` — Waveshare ESP32-S3 with 4.3-inch TFT.
+* ``firmware32s3wave-lcd154-sd.bin`` — Waveshare ESP32-S3-LCD-1.54.
 
 Partition table binaries are provided for the corresponding S3 Waveshare
 builds. When using a low-level flashing tool, use the complete set of files and

@@ -49,6 +49,7 @@ void gravitymon_gateway_set_type(const char* type);
 void gravitymon_gateway_set_source(const char* source);
 void gravitymon_gateway_set_layout(uint8_t layout_id);
 uint8_t gravitymon_gateway_get_layout();
+uint8_t gravitymon_gateway_get_layout_count();
 
 #endif  // ENABLE_LVGL
 

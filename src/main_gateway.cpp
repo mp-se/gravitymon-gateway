@@ -64,6 +64,7 @@ void updateDisplayLogs();
 void checkSleepMode(float angle, float volt);
 void gestureLeft();
 void gestureRight();
+void gestureActivity();
 
 void checkCrashReason();
 
@@ -573,8 +574,12 @@ void loop() {
   }
 }
 
+// Restart the automatic page cycling so it does not advance right after the
+// user has navigated manually.
+void gestureActivity() { cycleTimer.reset(); }
+
 void gestureLeft() {
-  displayTimer.reset();
+  cycleTimer.reset();
   displayMeasurementIndex--;
 
   if (displayMeasurementIndex < 0 && myMeasurementList.size())
@@ -584,7 +589,7 @@ void gestureLeft() {
 }
 
 void gestureRight() {
-  displayTimer.reset();
+  cycleTimer.reset();
   displayMeasurementIndex++;
 
   if (displayMeasurementIndex >= myMeasurementList.size())
@@ -872,6 +877,11 @@ void updateDisplayStatus() {
 
   switch (runMode) {
     case RunMode::measurementMode:
+#if defined(UI_LAYOUT_240X240)
+      snprintf(info, sizeof(info), "ip: %s",
+                WiFi.localIP().toString().c_str());
+      break;
+#else
       if (strlen(myConfig.getWifiDirectSSID())) {
         snprintf(info, sizeof(info), "ip: %s direct: %s rssi: %d",
                  WiFi.localIP().toString().c_str(),
@@ -882,6 +892,7 @@ void updateDisplayStatus() {
                  WiFi.RSSI());
       }
       break;
+#endif
 
     case RunMode::wifiSetupMode:
       snprintf(info, sizeof(info), "Wifi Setup - 192.168.4.1");

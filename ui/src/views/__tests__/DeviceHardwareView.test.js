@@ -72,7 +72,7 @@ describe('DeviceHardwareView', () => {
       { label: 'Active', value: true },
       { label: 'Passive', value: false }
     ])
-    expect(wrapper.vm.displayLayoutOptions).toHaveLength(2)
+    expect(wrapper.vm.displayLayoutOptions).toHaveLength(3)
     expect(wrapper.vm.timezoneOptions.length).toBeGreaterThan(5)
   })
 

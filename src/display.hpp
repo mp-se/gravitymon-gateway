@@ -120,6 +120,7 @@ void btnLeftEventHandler(lv_event_t* e);
 void btnRightEventHandler(lv_event_t* e);
 void gestureLeft();
 void gestureRight();
+void gestureActivity();  // Any user input: restart the auto page cycle
 #endif
 extern Display myDisplay;
 

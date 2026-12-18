@@ -37,6 +37,14 @@
 #elif defined(WAVESHARE_S3_TFT43)
 #define PIN_VOLT A3
 #define CFG_FILENAMEBIN "firmware32s3wave-tft43-sd.bin"
+#elif defined(WAVESHARE_S3_LCD154)
+#define PIN_VOLT A3
+#define CFG_FILENAMEBIN "firmware32s3wave-lcd154-sd.bin"
+// Physical buttons (active-low): BOOT = next, GPIO5 = layout (middle, confirm
+// on hardware), GPIO4 = previous.
+#define BUTTON_NEXT_PIN 4
+#define BUTTON_PREV_PIN 0
+#define BUTTON_LAYOUT_PIN 5
 #endif
 
 #endif  // GATEWAY
