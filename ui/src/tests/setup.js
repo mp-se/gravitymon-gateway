@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { config as vtConfig } from '@vue/test-utils'
+import i18n from '@/modules/i18n'
 
 class LocalStorageMock {
   constructor() {
@@ -154,7 +155,9 @@ const mockGlobalStore = {
   ui: {
     enableVoltageFragment: true,
     enableManualWifiEntry: true,
-    enableScanForStrongestAp: false
+    enableScanForStrongestAp: false,
+    enableTemperature: false,
+    enableFirmwareDetails: true
   },
   clearMessages: vi.fn(),
   load: vi.fn(async () => true),
@@ -300,6 +303,17 @@ vi.mock('@mp-se/espframework-ui-components', () => ({
 }))
 
 vtConfig.global = vtConfig.global || {}
+vtConfig.global.plugins = vtConfig.global.plugins || []
+vtConfig.global.plugins.push(i18n)
+// Fallback $route for views mounted without a router (the shared NotFoundView
+// smoke test). A real router plugin replaces it when one is installed.
+vtConfig.global.plugins.push({
+  install(app) {
+    if (!app.config.globalProperties.$route) {
+      app.config.globalProperties.$route = { path: '/' }
+    }
+  }
+})
 vtConfig.global.components = vtConfig.global.components || {}
 
 const uiStubs = [

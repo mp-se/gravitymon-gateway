@@ -137,7 +137,8 @@ const bleScanOptions = ref([
 
 const displayLayoutOptions = ref([
   { label: 'Overview', value: 0 },
-  { label: 'Device focused', value: 1 }
+  { label: 'Device focused', value: 1 },
+  { label: 'Gauge', value: 2 }
 ])
 
 // List of timezones, https://github.com/nayarsystems/posix_tz_db/blob/master/zones.csv

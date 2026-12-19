@@ -6,11 +6,18 @@
 cp ../../gravitymon/ui/src/modules/gravityFormatOptions.js ./src/modules/gravityFormatOptions.js
 cp ../../gravitymon/ui/src/modules/formatTemplate.js ./src/modules/formatTemplate.js
 cp ../../pressuremon/ui/src/modules/pressureFormatOptions.js ./src/modules/pressureFormatOptions.js
+cp ../../tempmon/ui/src/modules/temperatureFormatOptions.js ./src/modules/temperatureFormatOptions.js
+
+# i18n (only English is embedded, other languages are optional packs)
+mkdir -p ./src/locales
+cp ../../gravitymon/ui/src/modules/i18n.js ./src/modules/i18n.js
+cp ../../gravitymon/ui/src/locales/en.json ./src/locales/en.json
 
 # Module Tests (for copied modules)
 cp ../../gravitymon/ui/src/modules/__tests__/gravityFormatOptions.test.js ./src/modules/__tests__/gravityFormatOptions.test.js
 cp ../../gravitymon/ui/src/modules/__tests__/formatTemplate.test.js ./src/modules/__tests__/formatTemplate.test.js
 cp ../../pressuremon/ui/src/modules/__tests__/pressureFormatOptions.test.js ./src/modules/__tests__/pressureFormatOptions.test.js
+cp ../../tempmon/ui/src/modules/__tests__/temperatureFormatOptions.test.js ./src/modules/__tests__/temperatureFormatOptions.test.js
 
 # Fragment Components and Tests
 cp ../../gravitymon/ui/src/fragments/AdvancedFilesFragment.vue ./src/fragments/AdvancedFilesFragment.vue

@@ -18,6 +18,7 @@
  */
 
 import { ref } from 'vue'
+import i18n from '@/modules/i18n'
 
 export const httpHeaderOptions = ref([
   { label: 'JSON data', value: 'Content-Type: application/json' },
@@ -59,6 +60,27 @@ export const httpPostUrlOptions = ref([
 ])
 
 export const httpGetUrlOptions = ref([{ label: '-blank-', value: '' }])
+
+// Describes how often a push target sends data, given the device sleep interval
+// and the target's skip interval (number of sleep cycles to skip between pushes).
+// Same as in gravitymon.
+export function skipIntervalHint(sleepInterval, skip) {
+  const total = Number(sleepInterval) * (Number(skip) + 1)
+  if (!Number.isFinite(total) || total <= 0) return ''
+
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  const period = [h && `${h} h`, m && `${m} min`, s && `${s} s`].filter(Boolean).join(' ')
+  return i18n.global.t('push_common.skip_interval_hint', { period })
+}
+
+// Translates a firmware ESPFWK_WEB_ERR message code, falling back to the
+// device's raw (English) message text for codes not yet in locales/*.json.
+export function resolveMessage(code, fallbackText) {
+  const { t, te } = i18n.global
+  return code && te(`messages.${code}`) ? t(`messages.${code}`) : fallbackText
+}
 
 // Warn when a BrewGraph type specific endpoint also receives the other measurement type
 export const brewgraphEndpointWarning = (url, gravityEnabled, pressureEnabled) => {

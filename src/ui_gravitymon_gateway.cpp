@@ -25,67 +25,17 @@
 #include <ctime>
 #include <log.hpp>
 #include <ui_gravitymon_gateway.hpp>
+#include <ui_layout_internal.hpp>
 
-/**
- * UI state structure - matching hardware layout
- */
-typedef struct {
-  // Display labels
-  lv_obj_t* lbl_name;
-  lv_obj_t* lbl_index;
-  lv_obj_t* lbl_temp;
-  lv_obj_t* lbl_measurement;  // Gravity or Pressure
-  lv_obj_t* lbl_battery;
-  lv_obj_t* lbl_time;
-  lv_obj_t* lbl_status;
-  lv_obj_t* lbl_rssi;
-  lv_obj_t* lbl_type;
-  lv_obj_t* lbl_source;
-  lv_obj_t* lbl_history[5];
-
-  lv_obj_t* wid_battery_canvas;  // Battery indicator canvas
-
-  // Data buffers
-  char data_name[30];
-  char data_index[10];
-  char data_temp[30];
-  char data_measurement[20];  // Gravity or Pressure
-  int16_t measurement_min;    // Gravity or Pressure
-  int16_t measurement_max;    // Gravity or Pressure
-  int32_t measurement;        // Gravity or Pressure
-  char data_time[30];
-  char data_time_ago[20];
-  char data_rssi[20];
-  char data_type[20];
-  char data_source[30];
-  char data_status[64];
-  char data_history[5][64];
-  char data_battery_voltage[10];
-  char data_battery_percentage[10];
-  int8_t battery_percentage;
-
-  char data_measurement_min[32];  // Gravity or Pressure
-  char data_measurement_max[32];
-
-  // Theme state
-  bool flg_darkmode;
-  bool flg_last_darkmode;
-
-  // Style storage - only for complex objects that need persistent styles
-  struct {
-    /* layout 1 styles removed */
-  } styles;
-} gravitymon_state_t;
-
-static gravitymon_state_t g_state = {0};
+gravitymon_state_t g_state = {0};
 static lv_disp_t* g_disp = NULL;
 
 /**
  * Layout manager
  */
 typedef struct {
-  uint8_t current_layout;  // absolute internal layout index (0-3)
-  uint8_t layout_base;     // first layout for this screen size (0 or 2)
+  uint8_t current_layout;  // absolute internal layout index (0-5)
+  uint8_t layout_base;     // first layout for this screen size (0, 2 or 4)
   uint8_t pair_size;       // number of layouts in this pair (always 2)
 } gravitymon_layout_mgr_t;
 
@@ -94,6 +44,59 @@ static gravitymon_layout_mgr_t layout_mgr = {
     .layout_base    = 0,
     .pair_size      = 2,
 };
+
+/**
+ * Build the widgets of an absolute layout index. Only layouts compiled in for
+ * this board (see UI_LAYOUT_* build flags) are available.
+ */
+static void layout_setup(uint8_t absolute_id) {
+  switch (absolute_id) {
+#if defined(UI_LAYOUT_320X240)
+    case 0: ui_layout_0_setup(); break;
+    case 1: ui_layout_1_setup(); break;
+#endif
+#if defined(UI_LAYOUT_800X480)
+    case 2: ui_layout_2_setup(); break;
+    case 3: ui_layout_3_setup(); break;
+#endif
+#if defined(UI_LAYOUT_240X240)
+    case 4: ui_layout_4_setup(); break;
+    case 5: ui_layout_5_setup(); break;
+#endif
+    case 6: ui_layout_6_setup(); break;
+    default: break;
+  }
+}
+
+// User-facing layout 2 is the gauge on every screen size (absolute layout 6);
+// layouts 0/1 are the pair belonging to the screen size.
+static constexpr uint8_t kGaugeAbsolute = 6;
+static constexpr uint8_t kGaugeRelative = 2;
+
+static uint8_t layout_to_absolute(uint8_t relative) {
+  return relative == kGaugeRelative ? kGaugeAbsolute
+                                    : layout_mgr.layout_base + relative;
+}
+
+/** Push cached strings into the widgets of an absolute layout index. */
+static void layout_loop(uint8_t absolute_id) {
+  switch (absolute_id) {
+#if defined(UI_LAYOUT_320X240)
+    case 0: ui_layout_0_loop(); break;
+    case 1: ui_layout_1_loop(); break;
+#endif
+#if defined(UI_LAYOUT_800X480)
+    case 2: ui_layout_2_loop(); break;
+    case 3: ui_layout_3_loop(); break;
+#endif
+#if defined(UI_LAYOUT_240X240)
+    case 4: ui_layout_4_loop(); break;
+    case 5: ui_layout_5_loop(); break;
+#endif
+    case 6: ui_layout_6_loop(); break;
+    default: break;
+  }
+}
 
 /**
  * Create a label with specific position, size, alignment, color and font.
@@ -109,7 +112,7 @@ static gravitymon_layout_mgr_t layout_mgr = {
  * @param font Pointer to an LVGL font (or NULL to use default font).
  * @return Pointer to the created `lv_obj_t` label.
  */
-static lv_obj_t* create_label(lv_obj_t* parent, const char* text, int32_t x,
+lv_obj_t* create_label(lv_obj_t* parent, const char* text, int32_t x,
                               int32_t y, int32_t w, int32_t h,
                               lv_text_align_t align, lv_color_t color,
                               const lv_font_t* font) {
@@ -166,8 +169,8 @@ static lv_obj_t* create_button(lv_obj_t* parent, const char* label_text,
  * @param percentage Battery percentage (0-100).
  * @return Container `lv_obj_t*` that contains the segment children.
  */
-static lv_obj_t* create_battery_indicator(lv_obj_t* parent, int32_t x,
-                                          int32_t y, uint8_t percentage) {
+lv_obj_t* create_battery_indicator(lv_obj_t* parent, int32_t x, int32_t y,
+                                   uint8_t percentage) {
   if (percentage >= 200) {
     return NULL;  // Invalid battery level, do not draw anything
   }
@@ -279,6 +282,19 @@ static void gravitymon_gateway_cleanup_layout(void) {
     g_state.lbl_source = NULL;
   }
 
+  if (g_state.wid_gauge_arc) {
+    lv_obj_del(g_state.wid_gauge_arc);
+    g_state.wid_gauge_arc = NULL;
+  }
+  if (g_state.lbl_range_min) {
+    lv_obj_del(g_state.lbl_range_min);
+    g_state.lbl_range_min = NULL;
+  }
+  if (g_state.lbl_range_max) {
+    lv_obj_del(g_state.lbl_range_max);
+    g_state.lbl_range_max = NULL;
+  }
+
   /* layout 1 widgets cleaned up as part of removal */
   if (g_state.wid_battery_canvas) {
     lv_obj_del(g_state.wid_battery_canvas);
@@ -328,500 +344,16 @@ static void gravitymon_gateway_init_common(lv_disp_t* disp, bool darkmode) {
            darkmode ? "dark" : "light");
 }
 
-/**
- * Setup layout 0 (compact): creates a dense layout with many text elements.
- *
- * This function constructs the labels, history list, and navigation
- * buttons used for the compact view.
- */
-static void gravitymon_gateway_setup_layout_0(void) {
-  lv_obj_t* scr = lv_scr_act();
-  if (!scr) return;
-
-  ui_theme_colors_t theme_colors = ui_get_theme_colors(
-      g_state.flg_darkmode ? UI_THEME_DARK : UI_THEME_LIGHT);
-
-  // Device name (5, 5, 250, 36) - left aligned, 20pt font
-  g_state.lbl_name = create_label(scr, "", 5, 5, 250, 34, LV_TEXT_ALIGN_CENTER,
-                                  theme_colors.text, &lv_font_montserrat_20);
-  lv_obj_set_style_border_color(g_state.lbl_name, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_name, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_name, 8, 0);
-  lv_obj_set_style_bg_color(g_state.lbl_name, theme_colors.panel_alt_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_name, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_pad_top(g_state.lbl_name, 6, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_name, 4, LV_PART_MAIN);
-
-  // Device index (260, 5, 54, 36) - center aligned, 16pt font
-  g_state.lbl_index =
-      create_label(scr, "", 260, 5, 54, 34, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_16);
-  lv_obj_set_style_border_color(g_state.lbl_index, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_index, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_index, 6, 0);
-  lv_obj_set_style_bg_color(g_state.lbl_index, theme_colors.muted_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_index, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_pad_top(g_state.lbl_index, 6, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_index, 4, LV_PART_MAIN);
-
-  // First row: Gravity (left) and Temperature (right) - larger display
-  g_state.lbl_measurement =
-      create_label(scr, "", 5, 44, 150, 30, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_16);
-  lv_obj_set_style_pad_top(g_state.lbl_measurement, 6, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_measurement, theme_colors.panel_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_measurement, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_measurement, theme_colors.border,
-                                0);
-  lv_obj_set_style_border_width(g_state.lbl_measurement, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_measurement, 12, 0);
-
-  g_state.lbl_temp =
-      create_label(scr, "", 165, 44, 150, 30, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_16);
-  lv_obj_set_style_pad_top(g_state.lbl_temp, 6, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_temp, 4, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_temp, theme_colors.panel_alt_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_temp, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_temp, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_temp, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_temp, 10, 0);
-
-  // Second row: Timestamp (left) and Voltage/Battery (right)
-  g_state.lbl_time = create_label(scr, "", 5, 79, 150, 30, LV_TEXT_ALIGN_CENTER,
-                                  theme_colors.text, &lv_font_montserrat_14);
-  lv_obj_set_style_pad_top(g_state.lbl_time, 8, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_time, 4, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_time, theme_colors.muted_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_time, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_time, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_time, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_time, 6, 0);
-
-  g_state.lbl_battery =
-      create_label(scr, "", 165, 79, 150, 30, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_16);
-  lv_obj_set_style_pad_top(g_state.lbl_battery, 4, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_battery, 2, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_battery, theme_colors.panel_alt_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_battery, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_battery, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_battery, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_battery, 6, 0);
-
-  // Status bar (5, 219, 310, 18) - center aligned, 12pt font
-  g_state.lbl_status =
-      create_label(scr, "", 5, 219, 310, 18, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_12);
-  lv_obj_set_style_bg_color(g_state.lbl_status, theme_colors.status_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_status, LV_OPA_60, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_status, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_status, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_status, 0, 0);
-
-  // History items (5, 114+i*21, 310, 18) - left aligned, 12pt font
-  for (int i = 0; i < 5; i++) {
-    g_state.lbl_history[i] =
-        create_label(scr, "", 5, 114 + (i * 21), 310, 18, LV_TEXT_ALIGN_LEFT,
-                     theme_colors.text, &lv_font_montserrat_12);
-  }
-}
-
-/**
- * Setup layout 1
- */
-static void gravitymon_gateway_setup_layout_1(void) {
-  lv_obj_t* scr = lv_scr_act();
-  if (!scr) return;
-
-  ui_theme_colors_t theme_colors = ui_get_theme_colors(
-      g_state.flg_darkmode ? UI_THEME_DARK : UI_THEME_LIGHT);
-
-  // Font styles are set directly on labels like chamber controller
-
-  // Header: Device name on left (5, 5, 250, 36) - left aligned, 20pt font
-  // Make header span from top of battery (y=5) to bottom of index (y=52) =>
-  // height=47
-  g_state.lbl_name = create_label(scr, "", 5, 5, 245, 47, LV_TEXT_ALIGN_LEFT,
-                                  theme_colors.text, &lv_font_montserrat_20);
-  // Center text vertically inside the taller header
-  lv_obj_set_style_pad_top(g_state.lbl_name, 12, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_name, 12, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_name, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_name, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_name, 8, 0);
-  lv_obj_set_style_bg_color(g_state.lbl_name, theme_colors.panel_alt_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_name, LV_OPA_80, LV_PART_MAIN);
-
-  // Battery indicator (top-right, 260, 5) - 55px wide
-  g_state.wid_battery_canvas =
-      create_battery_indicator(scr, 260, 5, g_state.battery_percentage);
-  if (g_state.wid_battery_canvas) {
-    lv_obj_set_style_border_color(g_state.wid_battery_canvas,
-                                  theme_colors.border, 0);
-    lv_obj_set_style_border_width(g_state.wid_battery_canvas, 0, 0);
-    lv_obj_set_style_radius(g_state.wid_battery_canvas, 6, 0);
-  }
-
-  // Device index/page indicator (295, 5, 25, 36) - center aligned, 12pt font
-  g_state.lbl_index =
-      create_label(scr, "", 260, 32, 55, 20, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_14);
-  lv_obj_set_style_border_color(g_state.lbl_index, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_index, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_index, 6, 0);
-  lv_obj_set_style_bg_color(g_state.lbl_index, theme_colors.muted_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_index, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_pad_top(g_state.lbl_index, 2, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_index, 2, LV_PART_MAIN);
-
-  // Large gravity display (centered, 60-130px vertically)
-  g_state.lbl_measurement =
-      create_label(scr, "", 10, 62, 300, 50, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_20);
-  lv_obj_set_style_pad_top(g_state.lbl_measurement, 10, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_measurement, theme_colors.panel_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_measurement, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_measurement, theme_colors.border,
-                                0);
-  lv_obj_set_style_border_width(g_state.lbl_measurement, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_measurement, 12, 0);
-
-  // Temperature row (140-165px, full width centered) - center aligned, 20pt
-  // font
-  g_state.lbl_temp =
-      create_label(scr, "", 40, 126, 240, 29, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_20);
-  lv_obj_set_style_pad_top(g_state.lbl_temp, 4, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_temp, theme_colors.panel_alt_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_temp, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_temp, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_temp, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_temp, 10, 0);
-
-  // Updated layout with two rows for the fields
-  // Row 1: Time (left) and RSSI (center)
-  g_state.lbl_time =
-      create_label(scr, "", 5, 165, 150, 22, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_12);
-  lv_obj_set_style_pad_top(g_state.lbl_time, 2, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_time, 2, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_time, theme_colors.muted_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_time, LV_OPA_70, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_time, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_time, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_time, 8, 0);
-
-  g_state.lbl_rssi =
-      create_label(scr, "", 160, 165, 150, 22, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_12);
-  lv_obj_set_style_pad_top(g_state.lbl_rssi, 2, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_rssi, 2, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_rssi, theme_colors.muted_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_rssi, LV_OPA_70, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_rssi, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_rssi, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_rssi, 8, 0);
-
-  // Row 2: API type (left) and Source (right)
-  g_state.lbl_type =
-      create_label(scr, "", 5, 192, 150, 22, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_12);
-  lv_obj_set_style_pad_top(g_state.lbl_type, 2, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_type, 2, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_type, theme_colors.muted_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_type, LV_OPA_70, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_type, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_type, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_type, 8, 0);
-
-  g_state.lbl_source =
-      create_label(scr, "", 160, 192, 150, 22, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_12);
-  lv_obj_set_style_pad_top(g_state.lbl_source, 2, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(g_state.lbl_source, 2, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_source, theme_colors.muted_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_source, LV_OPA_70, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_source, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_source, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_source, 8, 0);
-
-  // Measurement and Temperature fields moved up by 4px
-  g_state.lbl_measurement =
-      create_label(scr, "", 40, 61, 240, 50, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_28);
-  lv_obj_set_style_pad_top(g_state.lbl_measurement, 10, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_measurement, theme_colors.panel_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_measurement, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_measurement, theme_colors.border,
-                                0);
-  lv_obj_set_style_border_width(g_state.lbl_measurement, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_measurement, 12, 0);
-
-  g_state.lbl_temp =
-      create_label(scr, "", 40, 126, 240, 29, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_20);
-  lv_obj_set_style_pad_top(g_state.lbl_temp, 4, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(g_state.lbl_temp, theme_colors.panel_alt_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_temp, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_temp, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_temp, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_temp, 10, 0);
-
-  // Status bar (fill bottom of screen) - center aligned, 12pt font
-  g_state.lbl_status =
-      create_label(scr, "", 0, 219, 320, 21, LV_TEXT_ALIGN_CENTER,
-                   theme_colors.text, &lv_font_montserrat_12);
-  lv_obj_set_style_bg_color(g_state.lbl_status, theme_colors.status_bg,
-                            LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_status, LV_OPA_60, LV_PART_MAIN);
-  lv_obj_set_style_border_color(g_state.lbl_status, theme_colors.border, 0);
-  lv_obj_set_style_border_width(g_state.lbl_status, 0, 0);
-  lv_obj_set_style_radius(g_state.lbl_status, 0,
-                          0);  // No radius for full bottom bar
-}
-
-// ── 800×480 layouts ──────────────────────────────────────────────────────────
-
-/**
- * Setup layout 2 (compact, 800×480): left panel with key values, right panel
- * with history. Mirrors layout 0 philosophy on a larger canvas.
- */
-static void gravitymon_gateway_setup_layout_2(void) {
-  lv_obj_t* scr = lv_scr_act();
-  if (!scr) return;
-
-  ui_theme_colors_t tc = ui_get_theme_colors(
-      g_state.flg_darkmode ? UI_THEME_DARK : UI_THEME_LIGHT);
-
-  // ── Header (full width, h=54) ──────────────────────────────────────────────
-  g_state.lbl_name = create_label(scr, "", 5, 5, 600, 44,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_20);
-  lv_obj_set_style_bg_color(g_state.lbl_name, tc.panel_alt_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_name, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_name, 8, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_name, 8, LV_PART_MAIN);
-
-  g_state.lbl_index = create_label(scr, "", 615, 5, 80, 44,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_16);
-  lv_obj_set_style_bg_color(g_state.lbl_index, tc.muted_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_index, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_index, 6, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_index, 10, LV_PART_MAIN);
-
-  g_state.lbl_battery = create_label(scr, "", 705, 5, 90, 44,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_16);
-  lv_obj_set_style_bg_color(g_state.lbl_battery, tc.panel_alt_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_battery, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_battery, 6, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_battery, 10, LV_PART_MAIN);
-
-  // ── Left panel: measurement, temp, time (x=5..524) ────────────────────────
-  g_state.lbl_measurement = create_label(scr, "", 5, 64, 520, 80,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_28);
-  lv_obj_set_style_bg_color(g_state.lbl_measurement, tc.panel_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_measurement, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_measurement, 12, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_measurement, 18, LV_PART_MAIN);
-
-  g_state.lbl_temp = create_label(scr, "", 5, 152, 255, 48,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_20);
-  lv_obj_set_style_bg_color(g_state.lbl_temp, tc.panel_alt_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_temp, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_temp, 10, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_temp, 10, LV_PART_MAIN);
-
-  g_state.lbl_time = create_label(scr, "", 5, 208, 520, 36,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_14);
-  lv_obj_set_style_bg_color(g_state.lbl_time, tc.muted_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_time, LV_OPA_70, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_time, 6, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_time, 8, LV_PART_MAIN);
-
-  // ── Right panel: history list (x=540..795) ────────────────────────────────
-  for (int i = 0; i < 5; i++) {
-    g_state.lbl_history[i] = create_label(scr, "", 540, 64 + (i * 72), 255, 66,
-        LV_TEXT_ALIGN_LEFT, tc.text, &lv_font_montserrat_14);
-    lv_obj_set_style_pad_left(g_state.lbl_history[i], 6, LV_PART_MAIN);
-    lv_obj_set_style_pad_top(g_state.lbl_history[i], 4, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(g_state.lbl_history[i], tc.muted_bg, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(g_state.lbl_history[i], LV_OPA_50, LV_PART_MAIN);
-    lv_obj_set_style_radius(g_state.lbl_history[i], 6, 0);
-  }
-
-  // ── Status bar (full width, pinned to bottom) ─────────────────────────────
-  g_state.lbl_status = create_label(scr, "", 0, 432, 800, 48,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_14);
-  lv_obj_set_style_bg_color(g_state.lbl_status, tc.status_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_status, LV_OPA_60, LV_PART_MAIN);
-  lv_obj_set_style_pad_top(g_state.lbl_status, 12, LV_PART_MAIN);
-}
-
-/**
- * Setup layout 3 (detail, 800×480): larger text, full metadata row, battery
- * canvas. Mirrors layout 1 philosophy on a larger canvas.
- */
-static void gravitymon_gateway_setup_layout_3(void) {
-  lv_obj_t* scr = lv_scr_act();
-  if (!scr) return;
-
-  ui_theme_colors_t tc = ui_get_theme_colors(
-      g_state.flg_darkmode ? UI_THEME_DARK : UI_THEME_LIGHT);
-
-  // ── Header (full width, h=54) ──────────────────────────────────────────────
-  g_state.lbl_name = create_label(scr, "", 5, 5, 570, 44,
-      LV_TEXT_ALIGN_LEFT, tc.text, &lv_font_montserrat_20);
-  lv_obj_set_style_bg_color(g_state.lbl_name, tc.panel_alt_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_name, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_name, 8, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_name, 10, LV_PART_MAIN);
-  lv_obj_set_style_pad_left(g_state.lbl_name, 8, LV_PART_MAIN);
-
-  g_state.wid_battery_canvas =
-      create_battery_indicator(scr, 588, 7, g_state.battery_percentage);
-
-  g_state.lbl_index = create_label(scr, "", 680, 5, 115, 44,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_16);
-  lv_obj_set_style_bg_color(g_state.lbl_index, tc.muted_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_index, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_index, 6, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_index, 10, LV_PART_MAIN);
-
-  // ── Left panel: big values + metadata (x=5..524) ──────────────────────────
-  g_state.lbl_measurement = create_label(scr, "", 5, 64, 520, 96,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_28);
-  lv_obj_set_style_bg_color(g_state.lbl_measurement, tc.panel_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_measurement, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_measurement, 12, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_measurement, 28, LV_PART_MAIN);
-
-  g_state.lbl_temp = create_label(scr, "", 5, 168, 520, 56,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_28);
-  lv_obj_set_style_bg_color(g_state.lbl_temp, tc.panel_alt_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_temp, LV_OPA_80, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_temp, 10, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_temp, 12, LV_PART_MAIN);
-
-  // Metadata row 1: time ago (left) + RSSI (right)
-  g_state.lbl_time = create_label(scr, "", 5, 234, 255, 36,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_16);
-  lv_obj_set_style_bg_color(g_state.lbl_time, tc.muted_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_time, LV_OPA_70, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_time, 8, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_time, 7, LV_PART_MAIN);
-
-  g_state.lbl_rssi = create_label(scr, "", 268, 234, 257, 36,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_16);
-  lv_obj_set_style_bg_color(g_state.lbl_rssi, tc.muted_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_rssi, LV_OPA_70, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_rssi, 8, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_rssi, 7, LV_PART_MAIN);
-
-  // Metadata row 2: type (left) + source (right)
-  g_state.lbl_type = create_label(scr, "", 5, 278, 255, 32,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_14);
-  lv_obj_set_style_bg_color(g_state.lbl_type, tc.muted_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_type, LV_OPA_70, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_type, 6, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_type, 6, LV_PART_MAIN);
-
-  g_state.lbl_source = create_label(scr, "", 268, 278, 257, 32,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_14);
-  lv_obj_set_style_bg_color(g_state.lbl_source, tc.muted_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_source, LV_OPA_70, LV_PART_MAIN);
-  lv_obj_set_style_radius(g_state.lbl_source, 6, 0);
-  lv_obj_set_style_pad_top(g_state.lbl_source, 6, LV_PART_MAIN);
-
-  // ── Right panel: history list (x=540..795) ────────────────────────────────
-  for (int i = 0; i < 5; i++) {
-    g_state.lbl_history[i] = create_label(scr, "", 540, 64 + (i * 72), 255, 66,
-        LV_TEXT_ALIGN_LEFT, tc.text, &lv_font_montserrat_16);
-    lv_obj_set_style_pad_left(g_state.lbl_history[i], 6, LV_PART_MAIN);
-    lv_obj_set_style_pad_top(g_state.lbl_history[i], 4, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(g_state.lbl_history[i], tc.muted_bg, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(g_state.lbl_history[i], LV_OPA_50, LV_PART_MAIN);
-    lv_obj_set_style_radius(g_state.lbl_history[i], 6, 0);
-  }
-
-  // ── Status bar (full width, pinned to bottom) ─────────────────────────────
-  g_state.lbl_status = create_label(scr, "", 0, 432, 800, 48,
-      LV_TEXT_ALIGN_CENTER, tc.text, &lv_font_montserrat_14);
-  lv_obj_set_style_bg_color(g_state.lbl_status, tc.status_bg, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(g_state.lbl_status, LV_OPA_60, LV_PART_MAIN);
-  lv_obj_set_style_pad_top(g_state.lbl_status, 12, LV_PART_MAIN);
-}
-
-// ── 800×480 loop handlers ─────────────────────────────────────────────────────
-
-static void gravitymon_gateway_loop_layout_2(void) {
-  if (g_state.lbl_name) lv_label_set_text(g_state.lbl_name, g_state.data_name);
-  if (g_state.lbl_index) lv_label_set_text(g_state.lbl_index, g_state.data_index);
-  if (g_state.lbl_battery)
-    lv_label_set_text(g_state.lbl_battery,
-        strcmp(g_state.data_battery_voltage, "--")
-            ? g_state.data_battery_voltage
-            : g_state.data_battery_percentage);
-  if (g_state.lbl_measurement)
-    lv_label_set_text(g_state.lbl_measurement, g_state.data_measurement);
-  if (g_state.lbl_temp) lv_label_set_text(g_state.lbl_temp, g_state.data_temp);
-  if (g_state.lbl_time) lv_label_set_text(g_state.lbl_time, g_state.data_time);
-  if (g_state.lbl_status)
-    lv_label_set_text(g_state.lbl_status, g_state.data_status);
-  for (int i = 0; i < 5; i++) {
-    if (g_state.lbl_history[i])
-      lv_label_set_text(g_state.lbl_history[i], g_state.data_history[i]);
-  }
-}
-
-static void gravitymon_gateway_loop_layout_3(void) {
-  if (g_state.lbl_name) lv_label_set_text(g_state.lbl_name, g_state.data_name);
-  if (g_state.lbl_index) lv_label_set_text(g_state.lbl_index, g_state.data_index);
-
-  // Recreate battery canvas each loop (percentage may have changed)
-  if (g_state.wid_battery_canvas) lv_obj_del(g_state.wid_battery_canvas);
-  g_state.wid_battery_canvas =
-      create_battery_indicator(lv_scr_act(), 588, 7, g_state.battery_percentage);
-
-  if (g_state.lbl_measurement)
-    lv_label_set_text(g_state.lbl_measurement, g_state.data_measurement);
-  if (g_state.lbl_temp) lv_label_set_text(g_state.lbl_temp, g_state.data_temp);
-  if (g_state.lbl_time) lv_label_set_text(g_state.lbl_time, g_state.data_time_ago);
-  if (g_state.lbl_rssi) lv_label_set_text(g_state.lbl_rssi, g_state.data_rssi);
-  if (g_state.lbl_type) lv_label_set_text(g_state.lbl_type, g_state.data_type);
-  if (g_state.lbl_source)
-    lv_label_set_text(g_state.lbl_source, g_state.data_source);
-  if (g_state.lbl_status)
-    lv_label_set_text(g_state.lbl_status, g_state.data_status);
-  for (int i = 0; i < 5; i++) {
-    if (g_state.lbl_history[i])
-      lv_label_set_text(g_state.lbl_history[i], g_state.data_history[i]);
-  }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * Fetch the current active layout as a user-facing index (0 or 1), regardless
  * of which screen-size pair is active.
  */
+uint8_t gravitymon_gateway_get_layout_count() { return layout_mgr.pair_size; }
+
 uint8_t gravitymon_gateway_get_layout() {
+  if (layout_mgr.current_layout == kGaugeAbsolute) return kGaugeRelative;
   return layout_mgr.current_layout - layout_mgr.layout_base;
 }
 
@@ -836,7 +368,7 @@ uint8_t gravitymon_gateway_get_layout() {
 void gravitymon_gateway_set_layout(uint8_t layout_id) {
   // Clamp to pair size (0 or 1), then map to absolute index for this screen
   if (layout_id >= layout_mgr.pair_size) layout_id = 0;
-  uint8_t absolute_id = layout_mgr.layout_base + layout_id;
+  uint8_t absolute_id = layout_to_absolute(layout_id);
 
   if (absolute_id == layout_mgr.current_layout) {
     Log.verbose(F("UI  : Layout %d already active" CR), layout_id);
@@ -844,15 +376,14 @@ void gravitymon_gateway_set_layout(uint8_t layout_id) {
   }
 
   gravitymon_gateway_cleanup_layout();
+  // Layouts also create untracked decoration (e.g. the divider lines in layout
+  // 4); remove everything left on the screen so it does not leak into the next
+  // layout.
+  if (lv_obj_t* scr = lv_scr_act()) lv_obj_clean(scr);
   memset(&g_state, 0, sizeof(g_state));
   layout_mgr.current_layout = absolute_id;
 
-  switch (absolute_id) {
-    case 0: gravitymon_gateway_setup_layout_0(); break;
-    case 1: gravitymon_gateway_setup_layout_1(); break;
-    case 2: gravitymon_gateway_setup_layout_2(); break;
-    case 3: gravitymon_gateway_setup_layout_3(); break;
-  }
+  layout_setup(absolute_id);
 
   Log.verbose(F("UI  : Layout switched to %d (absolute %d)" CR), layout_id,
               absolute_id);
@@ -880,22 +411,19 @@ void gravitymon_gateway_init(lv_disp_t* disp, bool darkmode,
   // Detect screen size and select the appropriate layout pair
   int32_t scr_w = lv_disp_get_hor_res(disp);
   int32_t scr_h = lv_disp_get_ver_res(disp);
-  layout_mgr.pair_size   = 2;
-  layout_mgr.layout_base = (scr_w >= 800) ? 2 : 0;
+  // Every screen has three layouts: its own pair plus the shared gauge (6)
+  layout_mgr.pair_size   = 3;
+  // 0/1 = 320x240, 2/3 = 800x480, 4/5 = 240x240
+  layout_mgr.layout_base = (scr_w >= 800) ? 2 : (scr_w <= 240 ? 4 : 0);
 
   // Common initialization (one-time setup)
   gravitymon_gateway_init_common(disp, darkmode);
 
   // Clamp user preference to pair size, then resolve to absolute index
   if (layout_id >= layout_mgr.pair_size) layout_id = 0;
-  layout_mgr.current_layout = layout_mgr.layout_base + layout_id;
+  layout_mgr.current_layout = layout_to_absolute(layout_id);
 
-  switch (layout_mgr.current_layout) {
-    case 0: gravitymon_gateway_setup_layout_0(); break;
-    case 1: gravitymon_gateway_setup_layout_1(); break;
-    case 2: gravitymon_gateway_setup_layout_2(); break;
-    case 3: gravitymon_gateway_setup_layout_3(); break;
-  }
+  layout_setup(layout_mgr.current_layout);
 
   Log.info(F("UI  : Gravitymon Gateway UI initialized (%dx%d, %s mode) "
              "- layout %d (abs %d)" CR),
@@ -926,14 +454,8 @@ void gravitymon_gateway_set_name(const char* name) {
  * @param total Total number of devices.
  */
 void gravitymon_gateway_set_index(uint8_t current, uint8_t total) {
-  // How many devices fit on one "page" depends on the active layout.
-  // Layouts 0/1 (320×240) show 5 history slots; layouts 2/3 (800×480) also
-  // show 5. Keep page_size in the UI layer so the caller stays layout-agnostic.
-  const int page_size  = 5;
-  const int cur_page   = (current - 1) / page_size + 1;
-  const int tot_pages  = (total + page_size - 1) / page_size;
-  snprintf(g_state.data_index, sizeof(g_state.data_index), "%d/%d",
-           cur_page, tot_pages < 1 ? 1 : tot_pages);
+  snprintf(g_state.data_index, sizeof(g_state.data_index), "%d/%d", current,
+           total < 1 ? 1 : total);
 }
 
 /**
@@ -953,9 +475,9 @@ void gravitymon_gateway_set_gravity_range(float min, float max, char unit) {
     g_state.measurement_min = min * 1000.0f;
     g_state.measurement_max = max * 1000.0f;
     snprintf(g_state.data_measurement_min, sizeof(g_state.data_measurement_min),
-             "%.2f", min);
+             "%.3f", min);
     snprintf(g_state.data_measurement_max, sizeof(g_state.data_measurement_max),
-             "%.2f", max);
+             "%.3f", max);
   } else {
     g_state.measurement_min = min * 10.0f;
     g_state.measurement_max = max * 10.0f;
@@ -979,7 +501,7 @@ void gravitymon_gateway_set_gravity_range(float min, float max, char unit) {
 void gravitymon_gateway_set_gravity(float gravity, char unit) {
   if (unit == 'G') {
     snprintf(g_state.data_measurement, sizeof(g_state.data_measurement),
-             "%.2f SG", gravity);
+             "%.3f SG", gravity);
     g_state.measurement = gravity * 100.0f;
   } else if (unit == 'P') {
     snprintf(g_state.data_measurement, sizeof(g_state.data_measurement),
@@ -1276,87 +798,6 @@ void gravitymon_gateway_set_theme(bool darkmode) {
 }
 
 /**
- * Layout 0 loop handler: push cached strings into visible labels.
- *
- * This function is intended to be called from the LVGL main/background
- * thread to update on-screen content from the `g_state` buffers.
- */
-static void gravitymon_gateway_loop_layout_0(void) {
-  // Update all text labels
-  if (g_state.lbl_name) {
-    lv_label_set_text(g_state.lbl_name, g_state.data_name);
-  }
-  if (g_state.lbl_index) {
-    lv_label_set_text(g_state.lbl_index, g_state.data_index);
-  }
-  if (g_state.lbl_temp) {
-    lv_label_set_text(g_state.lbl_temp, g_state.data_temp);
-  }
-  if (g_state.lbl_measurement) {
-    lv_label_set_text(g_state.lbl_measurement, g_state.data_measurement);
-  }
-  if (g_state.lbl_battery) {
-    lv_label_set_text(g_state.lbl_battery,
-                      strcmp(g_state.data_battery_voltage, "--")
-                          ? g_state.data_battery_voltage
-                          : g_state.data_battery_percentage);
-  }
-  if (g_state.lbl_time) {
-    lv_label_set_text(g_state.lbl_time, g_state.data_time);
-  }
-  if (g_state.lbl_status) {
-    lv_label_set_text(g_state.lbl_status, g_state.data_status);
-  }
-
-  // Update history items
-  for (int i = 0; i < 5; i++) {
-    if (g_state.lbl_history[i]) {
-      lv_label_set_text(g_state.lbl_history[i], g_state.data_history[i]);
-    }
-  }
-}
-
-/**
- * Layout 1 loop handler
- */
-static void gravitymon_gateway_loop_layout_1(void) {
-  if (g_state.lbl_name) {
-    lv_label_set_text(g_state.lbl_name, g_state.data_name);
-  }
-  if (g_state.lbl_index) {
-    lv_label_set_text(g_state.lbl_index, g_state.data_index);
-  }
-  if (g_state.wid_battery_canvas) {
-    lv_obj_del(g_state.wid_battery_canvas);
-  }
-  // Create battery canbas
-  g_state.wid_battery_canvas = create_battery_indicator(
-      lv_scr_act(), 260, 5, g_state.battery_percentage);
-
-  if (g_state.lbl_measurement) {
-    lv_label_set_text(g_state.lbl_measurement, g_state.data_measurement);
-  }
-  if (g_state.lbl_temp) {
-    lv_label_set_text(g_state.lbl_temp, g_state.data_temp);
-  }
-  if (g_state.lbl_time) {
-    lv_label_set_text(g_state.lbl_time, g_state.data_time_ago);
-  }
-  if (g_state.lbl_rssi) {
-    lv_label_set_text(g_state.lbl_rssi, g_state.data_rssi);
-  }
-  if (g_state.lbl_type) {
-    lv_label_set_text(g_state.lbl_type, g_state.data_type);
-  }
-  if (g_state.lbl_source) {
-    lv_label_set_text(g_state.lbl_source, g_state.data_source);
-  }
-  if (g_state.lbl_status) {
-    lv_label_set_text(g_state.lbl_status, g_state.data_status);
-  }
-}
-
-/**
  * Gravitymon gateway UI main loop handler.
  *
  * Dispatches to the active layout's update function and applies theme
@@ -1364,12 +805,7 @@ static void gravitymon_gateway_loop_layout_1(void) {
  * LVGL task context.
  */
 void gravitymon_gateway_loop(void) {
-  switch (layout_mgr.current_layout) {
-    case 0: gravitymon_gateway_loop_layout_0(); break;
-    case 1: gravitymon_gateway_loop_layout_1(); break;
-    case 2: gravitymon_gateway_loop_layout_2(); break;
-    case 3: gravitymon_gateway_loop_layout_3(); break;
-  }
+  layout_loop(layout_mgr.current_layout);
 
   // Apply theme only when it changed since last application
   lv_obj_t* scr = lv_scr_act();

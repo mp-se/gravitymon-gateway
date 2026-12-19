@@ -56,9 +56,17 @@ static void esp_panel_flush_cb(lv_display_t* disp, const lv_area_t* /*area*/,
 
 #else  // !WAVESHARE_S3_TFT43
 
+#if !defined(NO_TOUCH)
 #include <Touch_CST328.h>
+#endif
 
 #endif  // WAVESHARE_S3_TFT43
+
+#if defined(ENABLE_BUTTONS)
+#include <gateway_buttons.hpp>
+#include <main_gateway.hpp>  // BUTTON_*_PIN
+static void buttonsBegin();
+#endif
 
 #include <cstdio>
 #include <display.hpp>
@@ -128,14 +136,21 @@ void Display::setup() {
 
   _tft->init();
   _tft->setSwapBytes(true);
+#if defined(WAVESHARE_S3_LCD154)
+  _tft->setRotation(0);  // Match LVGL rotation (LV_DISPLAY_ROTATION_0)
+#else
   _tft->setRotation(1);  // 90 degrees
+#endif
   clear(TFT_BLACK);
   setFont(FontSize::FONT_9);
 
-#if TOUCH_CS == -1  // Using CST328 touch on waveshare
+#if TOUCH_CS == -1 && !defined(NO_TOUCH)  // Using CST328 touch on waveshare
   if (!Touch_Init()) {
     Log.error(F("DISP: Unable to initialize CST328 touch controller." CR));
   }
+#endif
+#if defined(ENABLE_BUTTONS)
+  buttonsBegin();
 #endif
 #endif  // WAVESHARE_S3_TFT43
 }
@@ -235,7 +250,11 @@ void Display::createUI(uint8_t layoutId) {
     return;
   }
   _display = lv_tft_espi_create(TFT_WIDTH, TFT_HEIGHT, draw_buf, DRAW_BUF_SIZE);
+#if defined(WAVESHARE_S3_LCD154)
+  lv_display_set_rotation(_display, LV_DISPLAY_ROTATION_0);
+#else
   lv_display_set_rotation(_display, LV_DISPLAY_ROTATION_90);
+#endif
 #endif
 
   // Initialize an LVGL input device object (Touchscreen)
@@ -354,6 +373,11 @@ void Display::setLayout(uint8_t layoutId) {
   // Signal the LVGL task to switch layout on its next iteration.
   // gravitymon_gateway_set_layout() calls LVGL APIs that are not thread-safe,
   // so it must run from the LVGL task — never from the main task.
+  // Only act when the configured layout changes, so a layout picked with the
+  // layout button is not reverted by the periodic status update.
+  static int16_t s_lastConfigured = -1;
+  if (s_lastConfigured == layoutId) return;
+  s_lastConfigured = layoutId;
   s_pending_layout = static_cast<int8_t>(layoutId);
 #endif
 }
@@ -430,6 +454,8 @@ bool Display::getTouch(uint16_t *x, uint16_t *y) {
       return true;
     }
   }
+#elif defined(NO_TOUCH)  // Navigation is done with physical buttons
+  return false;
 #elif TOUCH_CS == -1  // Using CST328 touch on waveshare
   uint16_t xt[CST328_LCD_TOUCH_MAX_POINTS] = {0};
   uint16_t yt[CST328_LCD_TOUCH_MAX_POINTS] = {0};
@@ -518,6 +544,73 @@ void gestureScreenHandler(lv_event_t *e) {
   }
 }
 
+#if defined(ENABLE_BUTTONS)
+// Physical buttons (active-low, internal pull-up) replace swipe gestures on
+// boards without touch: "next" behaves like a swipe left, "previous" like a
+// swipe right.
+// Each button is optional: it is only enabled if its BUTTON_*_PIN is defined.
+#if defined(BUTTON_NEXT_PIN)
+static gateway_buttons::Debouncer s_btnNext;
+#endif
+#if defined(BUTTON_PREV_PIN)
+static gateway_buttons::Debouncer s_btnPrev;
+#endif
+#if defined(BUTTON_LAYOUT_PIN)
+static gateway_buttons::Debouncer s_btnLayout;
+#endif
+
+static void buttonsPoll(uint32_t now_ms);
+
+// Dedicated task with higher priority than the LVGL task so button presses are
+// not delayed by rendering or the BLE scan. gestureLeft/Right only update the
+// measurement index, so no LVGL calls are made from here.
+static void buttonsTask(void *) {
+  for (;;) {
+    buttonsPoll(millis());
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
+}
+
+static void buttonsBegin() {
+#if defined(BUTTON_NEXT_PIN)
+  pinMode(BUTTON_NEXT_PIN, INPUT_PULLUP);
+#endif
+#if defined(BUTTON_PREV_PIN)
+  pinMode(BUTTON_PREV_PIN, INPUT_PULLUP);
+#endif
+#if defined(BUTTON_LAYOUT_PIN)
+  pinMode(BUTTON_LAYOUT_PIN, INPUT_PULLUP);
+#endif
+#if defined(BUTTON_NEXT_PIN) || defined(BUTTON_PREV_PIN) || defined(BUTTON_LAYOUT_PIN)
+  xTaskCreate(buttonsTask, "Buttons", 3072, NULL, 2, NULL);
+#endif
+}
+
+static void buttonsPoll(uint32_t now_ms) {
+#if defined(BUTTON_NEXT_PIN)
+  if (s_btnNext.update(digitalRead(BUTTON_NEXT_PIN) == LOW, now_ms)) {
+    Log.info(F("DISP: Button NEXT." CR));
+    gestureLeft();
+  }
+#endif
+#if defined(BUTTON_PREV_PIN)
+  if (s_btnPrev.update(digitalRead(BUTTON_PREV_PIN) == LOW, now_ms)) {
+    Log.info(F("DISP: Button PREVIOUS." CR));
+    gestureRight();
+  }
+#endif
+#if defined(BUTTON_LAYOUT_PIN)
+  if (s_btnLayout.update(digitalRead(BUTTON_LAYOUT_PIN) == LOW, now_ms)) {
+    Log.info(F("DISP: Button LAYOUT." CR));
+    gestureActivity();
+    // Cycle through the layouts of this screen size. Applied by the LVGL task.
+    const uint8_t count = gravitymon_gateway_get_layout_count();
+    s_pending_layout = (gravitymon_gateway_get_layout() + 1) % (count ? count : 1);
+  }
+#endif
+}
+#endif
+
 void log_print(lv_log_level_t level, const char *buf) {
   LV_UNUSED(level);
   Log.notice(F("LVGL: %s." CR), buf);
@@ -552,6 +645,7 @@ void lvgl_loop_handler(void *parameter) {
       gravitymon_gateway_loop();
     }
 
+    // Buttons are polled by buttonsTask() so they stay responsive during BLE scans.
     lv_task_handler();
     lv_tick_inc(10);
     delay(10);

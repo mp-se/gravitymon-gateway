@@ -63,8 +63,8 @@ Open **Device → Hardware**.
   times. Select the zone that matches the gateway's location. The choices
   include common North American, European, African, Asian, Australian, and
   Pacific timezones.
-* **Display Layout** — selects **Overview** or **Device focused** on supported
-  TFT builds. The available display and touch behavior depends on the board.
+* **Display Layout** — selects **Overview**, **Device focused** or
+  **Gauge** (available on all boards). See :ref:`hardware` for the layouts of each board.
 * **Save** and **Restart device** — save settings and restart when required.
 
 The UI currently documents GravityMon iBeacon, GravityMon Eddystone, and
@@ -81,7 +81,8 @@ automatically, showing one device at a time. The display provides a compact
 overview of recent devices or a device-focused view with more detail; the
 available layout pair is selected to fit the board's screen size. On boards
 whose touch driver supports it, swipe gestures move between displayed
-measurements. Screen dimensions, touch hardware, and gesture support depend on
+measurements. Boards without touch (Waveshare 1.54-inch) use physical buttons
+instead. Screen dimensions, touch hardware, and gesture support depend on
 the exact board variant. The TFT is a status display; use the web interface for
 full configuration and historical graphs.
 

@@ -22,6 +22,7 @@
 
 #include <WiFi.h>
 #include <esp_core_dump.h>
+#include <ota_guard.hpp>
 
 #include <battery.hpp>
 #include <ble_gateway.hpp>
@@ -63,10 +64,12 @@ void updateDisplayLogs();
 void checkSleepMode(float angle, float volt);
 void gestureLeft();
 void gestureRight();
+void gestureActivity();
 
 void checkCrashReason();
 
 SerialDebug mySerial;
+OtaGuard myOtaGuard;
 GravmonGatewayConfig myConfig(CFG_APPNAME, CFG_FILENAME);
 WifiConnection myWifi(&myConfig, CFG_AP_SSID, CFG_AP_PASS, CFG_APPNAME,
                       USER_SSID, USER_PASS);
@@ -100,6 +103,10 @@ SdCardSD mySdStorage;
 #endif
 
 void setup() {
+  // Must be first, a hang or crash before this point cannot be rolled back
+  myOtaGuard.checkBootloader();
+  myOtaGuard.begin();  // May roll back to previous firmware, see ota_guard.hpp
+
   // Main startup
   delay(2000);
 
@@ -307,6 +314,7 @@ void loop() {
   myWebServer.loop();
   mySerialWebSocket.loop();
   myWifi.loop();
+  myOtaGuard.loop();  // Marks the firmware valid after it has run for a while
   bleScanner.loop(myConfig.getSdLogMinTime());
   myMdnsScanner.loop();
 
@@ -314,7 +322,11 @@ void loop() {
     case RunMode::measurementMode:
       if (!myWifi.isConnected()) {
         Log.warning(F("Loop: Wifi was disconnected, trying to reconnect." CR));
-        myWifi.connect();
+        // Use the same mode as at startup. Plain connect() switches to
+        // WIFI_STA which tears down the access point until the next reboot.
+        myWifi.connect(false, strlen(myConfig.getWifiDirectSSID())
+                                  ? WIFI_AP_STA
+                                  : WIFI_STA);
       }
       controller();
       break;
@@ -566,8 +578,12 @@ void loop() {
   }
 }
 
+// Restart the automatic page cycling so it does not advance right after the
+// user has navigated manually.
+void gestureActivity() { cycleTimer.reset(); }
+
 void gestureLeft() {
-  displayTimer.reset();
+  cycleTimer.reset();
   displayMeasurementIndex--;
 
   if (displayMeasurementIndex < 0 && myMeasurementList.size())
@@ -577,7 +593,7 @@ void gestureLeft() {
 }
 
 void gestureRight() {
-  displayTimer.reset();
+  cycleTimer.reset();
   displayMeasurementIndex++;
 
   if (displayMeasurementIndex >= myMeasurementList.size())
@@ -708,13 +724,17 @@ void controller() {
                              myConfig.isHttpGetGravityEnable(),
                              myConfig.isInfluxdb2GravityEnable(),
                              myConfig.isMqttGravityEnable());
+                entry->setPushed();
               } else {
-                Log.warning(F("PUSH: Skipped due to WiFi not connected or low "
-                              "heap (%d)" CR),
+                // Not marked as pushed, so it is retried on the next cycle
+                Log.warning(F("PUSH: Skipped %s, wifi %s, free heap %d (min "
+                              "50000)" CR),
+                            gd->getId(),
+                            WiFi.status() == WL_CONNECTED ? "connected"
+                                                          : "disconnected",
                             ESP.getFreeHeap());
               }
 
-              entry->setPushed();
               yield();
             }
           } break;
@@ -760,26 +780,40 @@ void controller() {
           case MeasurementType::TiltPro: {
             Log.notice("Loop: Processing Tilt data %d." CR, i);
 
-            // #define ENABLE_TILT_SCANNING
-
-#if defined(ENABLE_TILT_SCANNING)
-            //  This part is for testing / debugging only, use Tiltbridge if you
-            //  use Tilt
-            //  as BLE transmission, will show detected tilt devices but dont
-            //  send data.
-
             if (entry->isUpdated() &&
                 (entry->getPushAge() > myConfig.getPushResendTime())) {
-              const TiltData* pd = entry->getTiltData();
+              const TiltData* td = entry->getTiltData();
 
-              addGravityLogEntry(pd->getId(), entry->getTimeinfoUpdated(),
-                                 pd->getGravity(), pd->getTempC());
+              addGravityLogEntry(td->getId(), entry->getTimeinfoUpdated(),
+                                 td->getGravity(), td->getTempC());
 
-              // TODO: Add push support
+              // Tilt has no token/name in its payload, so the configured
+              // device mapping is used (id is the Tilt color).
+              const char* token = resolveToken("", td->getId());
+
+              if (!strlen(token)) {
+                Log.verbose(F("Loop: No token for %s, skip push." CR),
+                            td->getId());
+                break;
+              }
+
+              TemplatingEngine engine;
+
+              // Tilt has no angle, battery voltage or interval, so 0 is
+              // passed.
+              setupTemplateEngineGravityGateway(
+                  &myConfig, engine, 0, td->getGravity(), td->getTempC(), 0, 0,
+                  td->getId(), token, resolveName("", td->getId()));
+              push.sendAll(engine, BrewingPush::MeasurementType::GRAVITY,
+                           myConfig.isHttpPostGravityEnable(),
+                           myConfig.isHttpPost2GravityEnable(),
+                           myConfig.isHttpGetGravityEnable(),
+                           myConfig.isInfluxdb2GravityEnable(),
+                           myConfig.isMqttGravityEnable());
 
               entry->setPushed();
+              yield();
             }
-#endif
           } break;
 
           case MeasurementType::Chamber: {
@@ -827,7 +861,7 @@ void controller() {
         }
       }
     } else {
-      Log.warning(F("Loop: Push skipped due WiFi %s not, heap %d" CR),
+      Log.warning(F("Loop: Push skipped, wifi %s, free heap %d (min 50000)" CR),
                   WiFi.status() == WL_CONNECTED ? "connected" : "disconnected",
                   ESP.getFreeHeap());
     }
@@ -851,6 +885,11 @@ void updateDisplayStatus() {
 
   switch (runMode) {
     case RunMode::measurementMode:
+#if defined(UI_LAYOUT_240X240)
+      snprintf(info, sizeof(info), "ip: %s",
+                WiFi.localIP().toString().c_str());
+      break;
+#else
       if (strlen(myConfig.getWifiDirectSSID())) {
         snprintf(info, sizeof(info), "ip: %s direct: %s rssi: %d",
                  WiFi.localIP().toString().c_str(),
@@ -861,6 +900,7 @@ void updateDisplayStatus() {
                  WiFi.RSSI());
       }
       break;
+#endif
 
     case RunMode::wifiSetupMode:
       snprintf(info, sizeof(info), "Wifi Setup - 192.168.4.1");
