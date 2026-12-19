@@ -87,6 +87,9 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#supported-gateway-boards">Supported gateway boards</a></li>
+<li><a class="reference internal" href="#supported-targets">Supported targets</a></li>
+<li><a class="reference internal" href="#display-layouts">Display layouts</a></li>
+<li><a class="reference internal" href="#buttons-waveshare-1-54-inch">Buttons (Waveshare 1.54-inch)</a></li>
 <li><a class="reference internal" href="#placement">Placement</a></li>
 <li><a class="reference internal" href="#storage">Storage</a></li>
 </ul>
@@ -129,7 +132,102 @@ data-aria-dark="Switch to auto color mode">
 <li><p><strong>Lolin ESP32-S3 Pro</strong> with 2.4-inch TFT and SD card support.</p></li>
 <li><p><strong>Waveshare ESP32-S3</strong> with 2.8-inch TFT and SD card support.</p></li>
 <li><p><strong>Waveshare ESP32-S3</strong> with 4.3-inch RGB TFT and SD card support.</p></li>
+<li><p><strong>Waveshare ESP32-S3-LCD-1.54</strong> with a 1.54-inch square TFT and three
+buttons (no touch) and microSD support.</p></li>
 </ul>
+</section>
+<section id="supported-targets">
+<h2>Supported targets<a class="headerlink" href="#supported-targets" title="Link to this heading">#</a></h2>
+<p>Each PlatformIO environment builds one firmware image. Use only the image that
+matches the board exactly.</p>
+<div class="table-wrapper colwidths-given docutils container">
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 18.0%" />
+<col style="width: 14.0%" />
+<col style="width: 16.0%" />
+<col style="width: 14.0%" />
+<col style="width: 14.0%" />
+<col style="width: 24.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Environment</p></th>
+<th class="head"><p>Display</p></th>
+<th class="head"><p>Input</p></th>
+<th class="head"><p>SD card</p></th>
+<th class="head"><p>Layouts</p></th>
+<th class="head"><p>Firmware file</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gateway32pro-tft</span></code> (Lolin D32 Pro)</p></td>
+<td><p>240 × 320 ILI9341</p></td>
+<td><p>XPT2046 touch</p></td>
+<td><p>No</p></td>
+<td><p>0, 1, 2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">firmware32pro-tft.bin</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">gateway32s3pro-tft-sd</span></code> (Lolin S3 Pro)</p></td>
+<td><p>240 × 320 ILI9341</p></td>
+<td><p>XPT2046 touch</p></td>
+<td><p>SPI</p></td>
+<td><p>0, 1, 2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">firmware32s3pro-tft-sd.bin</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gateway32s3wave-tft28-sd</span></code> (Waveshare 2.8”)</p></td>
+<td><p>240 × 320 ST7789</p></td>
+<td><p>CST328 touch</p></td>
+<td><p>SD_MMC</p></td>
+<td><p>0, 1, 2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">firmware32s3wave-tft28-sd.bin</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">gateway32s3wave-tft43-sd</span></code> (Waveshare 4.3”)</p></td>
+<td><p>800 × 480 RGB</p></td>
+<td><p>GT911 touch</p></td>
+<td><p>SPI (via expander)</p></td>
+<td><p>0, 1, 2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">firmware32s3wave-tft43-sd.bin</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">gateway32s3wave-lcd154</span></code> (Waveshare 1.54”)</p></td>
+<td><p>240 × 240 ST7789</p></td>
+<td><p>3 buttons</p></td>
+<td><p>SD_MMC</p></td>
+<td><p>0, 1, 2</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">firmware32s3wave-lcd154-sd.bin</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">gateway32-unit</span></code> environment only builds the unit tests and is not a
+firmware for a device. All firmware builds include BLE scanning, the web
+interface and the HTTP, MQTT and InfluxDB push targets. The Lolin D32 Pro build
+can crash intermittently with BLE enabled (Arduino 2 limitation).</p>
+</section>
+<section id="display-layouts">
+<h2>Display layouts<a class="headerlink" href="#display-layouts" title="Link to this heading">#</a></h2>
+<p>The firmware picks the layouts that match the screen size. The <strong>Display
+Layout</strong> setting under <strong>Device → Hardware</strong> stores a number from 0 to 2; it is
+the position within the layouts of the connected screen.</p>
+<ul class="simple">
+<li><p>240 × 320 screens: <strong>Overview</strong> (0) and <strong>Device focused</strong> (1).</p></li>
+<li><p>800 × 480 screen: the larger versions of the same two layouts.</p></li>
+<li><p>240 × 240 screen: <strong>Dashboard</strong> (0, one large value) and <strong>Large value</strong> (1).</p></li>
+<li><p>All screens: <strong>Gauge</strong> (2), an arc showing where the gravity sits between the
+configured minimum and maximum. It adapts to the screen size.</p></li>
+</ul>
+<p>Gravity is shown as SG with three decimals (for example <code class="docutils literal notranslate"><span class="pre">1.050</span> <span class="pre">SG</span></code>).</p>
+</section>
+<section id="buttons-waveshare-1-54-inch">
+<h2>Buttons (Waveshare 1.54-inch)<a class="headerlink" href="#buttons-waveshare-1-54-inch" title="Link to this heading">#</a></h2>
+<p>This board has no touch controller, so the three buttons are used:</p>
+<ul class="simple">
+<li><p><strong>Next</strong> (GPIO 4) and <strong>Previous</strong> (GPIO 0) step between devices.</p></li>
+<li><p><strong>Layout</strong> (GPIO 5) cycles through the three layouts.</p></li>
+</ul>
+<p>The pins are defined in <code class="docutils literal notranslate"><span class="pre">src/main_gateway.hpp</span></code>. Each button is only enabled
+if its <code class="docutils literal notranslate"><span class="pre">BUTTON_*_PIN</span></code> is defined. Pressing a button restarts the automatic
+four second page cycle. A layout chosen with the button is kept until the
+layout setting in the web interface is changed or the device restarts.</p>
 <p>The 4.3-inch Waveshare board uses an RGB display interface and an I/O expander
 for board signals. Its display and SD setup differs from the SPI TFT boards.
 Use only firmware built for the exact board variant.</p>
@@ -162,8 +260,9 @@ separately under <strong>Measurements → Settings</strong>; it limits how often
 each BLE device is written. GravityMon and PressureMon Wi-Fi reports are
 logged as they arrive and are not throttled by this BLE interval.</p>
 <p>The card connection differs by board. The Lolin S3 and Waveshare 4.3-inch
-variants use SPI SD, while the Waveshare 2.8-inch variant uses the ESP32
-SD_MMC interface in one-bit mode. The Lolin S3 TFT and SD support are designed
+variants use SPI SD, while the Waveshare 2.8-inch and 1.54-inch variants use
+the ESP32 SD_MMC interface in one-bit mode (the 1.54-inch board uses GPIO 16,
+15 and 17 for CLK, CMD and D0). The Lolin S3 TFT and SD support are designed
 to work together in the current firmware. The 2.8-inch SD_MMC connection and
 the 4.3-inch I/O-expander chip-select arrangement are board-specific; do not
 use those pins or assumptions for another board or an external module.</p>
@@ -180,9 +279,10 @@ be used without SD logging.</p>
 use 240 × 320 SPI displays.</p></li>
 <li><p>The Waveshare 4.3-inch model uses an 800 × 480 RGB display with separate
 display and touch hardware and PSRAM-backed display buffers.</p></li>
+<li><p>The Waveshare 1.54-inch model uses a 240 × 240 SPI display with buttons
+instead of touch.</p></li>
 <li><p>The display cycles through received measurements about every four seconds.
-The <strong>Overview</strong> and <strong>Device focused</strong> layouts are selected under
-<strong>Device → Hardware</strong>. Touch and swipe controls vary with the panel and
+The layouts are selected under <strong>Device → Hardware</strong>. Touch and swipe controls vary with the panel and
 firmware variant; the browser UI remains the place to change settings and
 inspect full measurement history.</p></li>
 </ul>

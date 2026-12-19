@@ -86,10 +86,18 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
-<li><a class="reference internal" href="#id1">0.9.3</a></li>
-<li><a class="reference internal" href="#id2">0.9.2</a></li>
-<li><a class="reference internal" href="#id3">0.9.1</a></li>
-<li><a class="reference internal" href="#earlier-versions">Earlier versions</a></li>
+<li><a class="reference internal" href="#id1">0.9.4</a></li>
+<li><a class="reference internal" href="#id2">0.9.3</a></li>
+<li><a class="reference internal" href="#id3">0.9.2</a></li>
+<li><a class="reference internal" href="#id4">0.9.1</a></li>
+<li><a class="reference internal" href="#id5">0.9.0</a></li>
+<li><a class="reference internal" href="#id6">0.8.1</a></li>
+<li><a class="reference internal" href="#id7">0.8.0</a></li>
+<li><a class="reference internal" href="#id8">0.7.1</a></li>
+<li><a class="reference internal" href="#id9">0.7.0</a></li>
+<li><a class="reference internal" href="#id10">0.6.0</a></li>
+<li><a class="reference internal" href="#id11">0.5.0</a></li>
+<li><a class="reference internal" href="#and-earlier">0.4.0 and earlier</a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -123,7 +131,53 @@ data-aria-dark="Switch to auto color mode">
           <section id="releases">
 <h1>Releases<a class="headerlink" href="#releases" title="Link to this heading">#</a></h1>
 <section id="id1">
-<h2>0.9.3<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<h2>0.9.4<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Added protection for firmware updates. The firmware file is now checked
+before it is flashed, both in the web UI (before the upload starts) and on
+the device (the first bytes of the upload). A file that is not a firmware
+image, is built for another chip, or has a different file name than the one
+the device reports is rejected.</p></li>
+<li><p>Added automatic rollback. If a newly flashed firmware crashes or hangs and
+never reports that it works, the device restarts into the previous working
+firmware after a few attempts. Rollback only works for updates made to a
+version that includes this feature, so the first update to this version is
+not protected. A firmware that fails before the startup code runs can only be
+recovered by flashing the device again.</p></li>
+<li><p>Added push support for Tilt devices. Tilt does not report a token or name, so
+the BLE token mapping (using the Tilt color as device id) is used. Tilt does
+not report angle, battery voltage or interval, so those values are sent as 0.</p></li>
+<li><p>Added Tilt weeks on battery and firmware version. They are shown in the
+device status and written to the SD card log. Tilt sends these in separate
+packets, the last known values are kept and added to each reading.</p></li>
+<li><p>Added support for the Waveshare ESP32-S3-LCD-1.54 (240 × 240, three
+buttons). The BOOT (+) button shows the next device and the (-) button the
+previous one. The display uses a dashboard layout with a large gravity value.</p></li>
+<li><p>Added button navigation for boards without touch.</p></li>
+<li><p>The web interface now uses the shared translation framework from GravityMon.
+Only English is included in the firmware. The shared views (wifi, firmware,
+serial and push settings) were synchronized with GravityMon and temperature
+push formats are hidden for now.</p></li>
+<li><p>Added a gauge display layout (an arc showing the gravity within the
+configured range) for all display sizes.</p></li>
+<li><p>Gravity is now shown with three decimals on the display (1.050 SG).</p></li>
+<li><p>Fixed the device index on the display, it always showed 1/1.</p></li>
+<li><p>Fixed the access point (wifi direct) disappearing when the wifi connection was
+lost. The reconnect switched the device to station mode, which turned off the
+access point until the device was restarted.</p></li>
+<li><p>Fixed push readings from GravityMon devices being marked as sent when the push
+was skipped. They are now retried on the next cycle.</p></li>
+<li><p>Fixed Tilt signal strength (RSSI), it was always reported as 0.</p></li>
+<li><p>Fixed Tilt firmware version packets being handled as a measurement.</p></li>
+<li><p>Improved Tilt parsing so it no longer depends on the signedness of <code class="docutils literal notranslate"><span class="pre">char</span></code>.</p></li>
+<li><p>Improved the log when a push is skipped. It now shows if the reason is wifi
+not connected or low free heap, together with the free heap.</p></li>
+<li><p>Updated the GravityMon library to v2.6.0-beta2 and the ESP Framework to
+1.2.26.</p></li>
+</ul>
+</section>
+<section id="id2">
+<h2>0.9.3<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>Added push support for BLE data transmission (GravityMon, Pressuremon
 and RAPT devices. Readings are forwarded to the configured. RAPT does not
@@ -138,16 +192,16 @@ reducing memory use.</p></li>
 workflow.</p></li>
 </ul>
 </section>
-<section id="id2">
-<h2>0.9.2<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<section id="id3">
+<h2>0.9.2<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>Updated the LVGL library dependency and adjusted the display task core
 assignment.</p></li>
 <li><p>Added a Sphinx documentation workflow and expanded the project documentation.</p></li>
 </ul>
 </section>
-<section id="id3">
-<h2>0.9.1<a class="headerlink" href="#id3" title="Link to this heading">#</a></h2>
+<section id="id4">
+<h2>0.9.1<a class="headerlink" href="#id4" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>Added support for the Waveshare ESP32-S3 4.3-inch TFT gateway board and
 refreshed display layouts.</p></li>
@@ -162,9 +216,89 @@ transmit power where available.</p></li>
 <li><p>Added a DS18B20 sensor checker utility.</p></li>
 </ul>
 </section>
-<section id="earlier-versions">
-<h2>Earlier versions<a class="headerlink" href="#earlier-versions" title="Link to this heading">#</a></h2>
-<p>For earlier gateway releases, see the <a class="reference external" href="https://github.com/mp-se/gravitymon-gateway#releases">project README</a>.</p>
+<section id="id5">
+<h2>0.9.0<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Added additional TFT layouts and option to choose in web interface.</p></li>
+<li><p>(Bug) Fixed parsing of RAPT data to percentage instead of voltage.</p></li>
+<li><p>Updated dependant libraries to latest version (security fixes).</p></li>
+<li><p>Added scanning for strongest access point when starting to ensure good wifi signal.</p></li>
+<li><p>Adding mDNS scanning to map BLE data to device name based on device id, if found this will be shown in the web interface and tft.</p></li>
+<li><p>Added view to show the current mDNS data under support in the web interface.</p></li>
+<li><p>Fixed parsing of chamber-controller and pressuremon ble to handle invalid values when sensors are not avaialble.</p></li>
+<li><p>Fixed extraxtion of txpower and rssi from ble transmissions</p></li>
+</ul>
+</section>
+<section id="id6">
+<h2>0.8.1<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Now display file size in file system viewer</p></li>
+<li><p>Added option to configure the number of log files on SD card, default is 4 (4x16kb) but max limit is now 100 files, loading that many would be really slow.</p></li>
+<li><p>Added option to define how often to log BLE data to SD card in order to avoid filling the logs, default is 5 minutes.</p></li>
+<li><p>Added throtteling of 30s on ble processing to avoid crashing</p></li>
+<li><p>(Bug) Fixed unit conversion on main page (gravity + temperature)</p></li>
+</ul>
+</section>
+<section id="id7">
+<h2>0.8.0<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<p>Note! The build for ESP32pro will crash itermitent with BLE enabled this is due to a bug in Arduino 2 and this board can’t support Arduino 3.</p>
+<ul class="simple">
+<li><p>Added support for external SD cards where all received data is stored 4 x 16 kb can be logged</p></li>
+<li><p>New measurement view in the UI to display data on the SD card and also graphs if a single device is selected</p></li>
+<li><p>Added support for receiving RAPT data (will only be displayed and not forwarded)</p></li>
+<li><p>Added feature api to easier adapt ui for the included build features</p></li>
+<li><p>Renamed firmware files to easier find the right one, and the current name is now shown in the firmware upload view.</p></li>
+<li><p>Optimized UI for size and updated library dependecies</p></li>
+<li><p>Updated to Arduino 3.x for stable ble scanning</p></li>
+<li><p>Added option to backup &amp; restore of configuration</p></li>
+<li><p>BLE logging is restricted to once every 5 minutes or the logs will be filled up.</p></li>
+</ul>
+</section>
+<section id="id8">
+<h2>0.7.1<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>(Bug) Fixed crash when using large format templates (stack overflow)</p></li>
+</ul>
+</section>
+<section id="id9">
+<h2>0.7.0<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<p>Note! I have enabled the touch controller so on lolin TFT the touch screen will need to be calibrated once.,</p>
+<ul class="simple">
+<li><p>Enabling dark mode on TFT display</p></li>
+<li><p>Enable touch controller on TFT displays and options o switch between detected devices. Swipe left/right also works on Waveshare but on lolin devices the touch controller is to unresponsive.</p></li>
+<li><p>Added device name to web based UI</p></li>
+<li><p>Added push test option to UI so that format templates can be tested</p></li>
+<li><p>Created board definition for Waveshare</p></li>
+<li><p>(Bug) Fixed printout of device id’s with leading zero</p></li>
+<li><p>Added defined pressure templates for one and two sensors.</p></li>
+<li><p>(Bug) Fixed bug that blocked upload of firmware files over 1.8Mb</p></li>
+<li><p>Major update to also handle the new pressuremon device.</p></li>
+<li><p>(Bug) Fixed wifi scanning that was broken in previous beta</p></li>
+<li><p>Sharing most of the codebase with gravitymon to simplify maintenance</p></li>
+<li><p>Now using new partition schema (32Mb) so full flashing is needed.</p></li>
+<li><p>Refactored push logic</p></li>
+<li><p>Refactored http post logic to do processing in background (speed up receive)</p></li>
+<li><p>Added support for chamber controller bluetooth</p></li>
+<li><p>Added Johannesburg timezone</p></li>
+</ul>
+</section>
+<section id="id10">
+<h2>0.6.0<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Updated all dependent libraries to latest versions Json 7, AsyncWebServer, BLE 2.x, Arduino 2.x.</p></li>
+</ul>
+</section>
+<section id="id11">
+<h2>0.5.0<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Support Gravitymon 2.0</p></li>
+</ul>
+</section>
+<section id="and-earlier">
+<h2>0.4.0 and earlier<a class="headerlink" href="#and-earlier" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Test versions</p></li>
+</ul>
 </section>
 </section>
 
