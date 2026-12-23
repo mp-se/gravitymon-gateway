@@ -656,7 +656,8 @@ void addChamberLogEntry(const char* id, const tm* timeinfo, float chamberTempC,
 }
 
 // Token/name sent by the device itself wins, otherwise use the mapping
-// configured for the device id. No token means the reading is not forwarded.
+// configured for the device id. An empty token is still pushed, since the
+// target may identify the device by id or name instead.
 const char* resolveToken(const char* token, const char* id) {
   return strlen(token) ? token : myConfig.getBleDeviceToken(id);
 }
@@ -717,12 +718,6 @@ void controller() {
 
               const char* token = resolveToken(gd->getToken(), gd->getId());
 
-              if (!strlen(token)) {
-                Log.verbose(F("Loop: No token for %s, skip push." CR),
-                            gd->getId());
-                break;
-              }
-
               TemplatingEngine engine;
 
               setupTemplateEngineGravityGateway(
@@ -767,12 +762,6 @@ void controller() {
 
               const char* token = resolveToken(pd->getToken(), pd->getId());
 
-              if (!strlen(token)) {
-                Log.verbose(F("Loop: No token for %s, skip push." CR),
-                            pd->getId());
-                break;
-              }
-
               TemplatingEngine engine;
 
               setupTemplateEnginePressureGateway(
@@ -805,12 +794,6 @@ void controller() {
               // Tilt has no token/name in its payload, so the configured
               // device mapping is used (id is the Tilt color).
               const char* token = resolveToken("", td->getId());
-
-              if (!strlen(token)) {
-                Log.verbose(F("Loop: No token for %s, skip push." CR),
-                            td->getId());
-                break;
-              }
 
               TemplatingEngine engine;
 
@@ -848,12 +831,6 @@ void controller() {
               // Rapt has no token/name in its payload, so the configured
               // device mapping is used.
               const char* token = resolveToken("", rd->getId());
-
-              if (!strlen(token)) {
-                Log.verbose(F("Loop: No token for %s, skip push." CR),
-                            rd->getId());
-                break;
-              }
 
               TemplatingEngine engine;
 
